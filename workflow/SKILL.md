@@ -11,7 +11,7 @@ This Skill defines how people and agents deliver Tasks recorded on Agent Board: 
 
 > **Code provides capabilities. The Skill defines the rules.**
 
-The Board records whatever it is asked to record. It does not check roles, enforce transitions, or run this workflow. Every rule below is followed by the roles themselves; none of it should be pushed into Board code.
+The Board records explicit Task states and Facts and enforces ledger invariants, including DONE immutability. It does not authorize roles, dispatch agents, or enforce workflow policies. Those responsibilities remain with the Human and the roles defined by this Skill.
 
 The Skill does not depend on a harness, model, or product. Roles are responsibilities, not tools. Any harness that can run separate agent sessions and reach the Board through MCP, the CLI, or the Web Board can follow it. The execution backend for a run is whatever the Human or the current run names; do not infer it from history or go looking for other platforms.
 
