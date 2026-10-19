@@ -134,8 +134,9 @@ IN_PROGRESS ──Human acceptance (`decision` fact)──▶ DONE
 - RC, verification, review, handoff, takeover, and "waiting for a decision" are **process facts inside a state**, not states. Never invent a fifth state, and never encode one in a reason string.
 - A started Task that resumes goes `BLOCKED → IN_PROGRESS`. It does not go back to `READY` or get re-created; its history and work carry over.
 - `DONE` freezes the Task definition and lifecycle state. The Board rejects definition changes and transitions away from `DONE`; it permits an audited `DONE → DONE` state-reason correction and continued append-only Facts. A defect found after DONE is a new Task.
-- Verifier `verification` facts and Human `decision` facts remain separate. PASS does not imply adoption, and a later decision does not overwrite verification history.
-- If a Human rejects a DONE Task's delivery and changes its goal, delivery form, or acceptance criteria, create a new Task. Do not reopen or repurpose the DONE Task. Append a `note` Fact to the new Task identifying the replaced Task (for example `data: {"relation":"replaces","replaced_task_id":"<task-id>"}`); retain all original Task, delivery, verification, and decision facts.
+- If a Human determines that a Task was marked `DONE` by mistake, the Human appends a `decision` Fact to record the correction. Do not reopen the old Task; continue any remaining work in a new Task.
+- Verifier `verification` facts and Human `decision` facts remain separate. PASS does not imply adoption, and a later decision does not overwrite verification history. Historical Verifier PASS facts and original delivery facts are immutable evidence: preserve them unchanged; do not overwrite or delete them.
+- If a Human rejects a DONE Task's delivery, the Human must append a `decision` Fact to the old Task recording the rejection. Do not reopen or repurpose the DONE Task. If the rejection changes the goal, delivery form, or acceptance criteria, create a new Task and append a `note` Fact to it establishing the `replaces` relation (for example `data: {"relation":"replaces","replaced_task_id":"<task-id>"}`). Retain all original Task, delivery, verification, and decision facts.
 
 ## Board usage contract
 
