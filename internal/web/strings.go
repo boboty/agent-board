@@ -79,6 +79,8 @@ type UIStrings struct {
 	Reason             string
 	RecordState        string
 	StateHint          string
+	DoneTaskFrozen     string
+	DoneReasonHint     string
 	RecordFact         string
 	FactKind           string
 	FactBody           string
@@ -197,6 +199,8 @@ var zhCN = UIStrings{
 	Reason:             "原因（可选，例如阻塞原因）",
 	RecordState:        "记录状态",
 	StateHint:          "看板如实记录所选状态，不做流转校验；何时修改由工作流 Skill 决定。",
+	DoneTaskFrozen:     "DONE 任务定义与完成状态已冻结。目标或验收标准变化时，请新建任务并记录关联说明。",
+	DoneReasonHint:     "DONE 保持不变；可更正治理摘要，修改会记入审计历史。",
 	RecordFact:         "记录事实",
 	FactKind:           "类型",
 	FactBody:           "内容",
@@ -227,6 +231,7 @@ var zhCN = UIStrings{
 		domain.CodeInvalidArgument:     "提交的内容未通过校验，操作未生效。",
 		domain.CodeTaskNotFound:        "任务不存在。",
 		domain.CodeTaskNotQueued:       "任务尚未入队，没有生命周期状态；请先入队。",
+		domain.CodeTaskDoneImmutable:   "DONE 任务的定义和完成状态已冻结；请新建任务承接目标变化。",
 		domain.CodeAlreadyQueued:       "任务已经入队。",
 		domain.CodeIdempotencyConflict: "重复提交的内容与先前请求不一致，操作未生效。请刷新后重试。",
 		domain.CodeStorageBusy:         "存储繁忙，操作未生效，请稍后重试。",

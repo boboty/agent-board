@@ -57,6 +57,8 @@ Worker, Verifier, RC, handoff, review, lease, and session are not top-level task
 
 A task may exist before it is queued. That is represented separately from task state, for example by queue metadata such as `queued_at`; it is not a fifth Board column.
 
+Once a Task is `DONE`, its definition and lifecycle state are immutable. The Board permits only an audited `DONE → DONE` state-reason correction and append-only Facts; a changed goal or acceptance contract is a new Task linked by a Fact.
+
 Archival/cancellation is also orthogonal to lifecycle state and should not become a fifth Board state.
 
 ## Product principles

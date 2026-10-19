@@ -20,6 +20,9 @@ const (
 	// CodeTaskNotQueued identifies a state request for a task that has no
 	// lifecycle state yet because it has not been queued.
 	CodeTaskNotQueued = "TASK_NOT_QUEUED"
+	// CodeTaskDoneImmutable identifies an attempted definition change or
+	// lifecycle transition away from DONE.
+	CodeTaskDoneImmutable = "TASK_DONE_IMMUTABLE"
 	// CodeAlreadyQueued identifies a queue request for a task that is already queued.
 	CodeAlreadyQueued = "ALREADY_QUEUED"
 	// CodeIdempotencyConflict identifies reuse of an idempotency key with a

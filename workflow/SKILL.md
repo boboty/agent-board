@@ -133,7 +133,9 @@ IN_PROGRESS ──Human acceptance (`decision` fact)──▶ DONE
 
 - RC, verification, review, handoff, takeover, and "waiting for a decision" are **process facts inside a state**, not states. Never invent a fifth state, and never encode one in a reason string.
 - A started Task that resumes goes `BLOCKED → IN_PROGRESS`. It does not go back to `READY` or get re-created; its history and work carry over.
-- The Board accepts any transition. Moves outside the diagram, such as reopening `DONE` or returning a started Task to `READY`, are Human decisions. By default, a defect found after DONE becomes a new Task.
+- `DONE` freezes the Task definition and lifecycle state. The Board rejects definition changes and transitions away from `DONE`; it permits an audited `DONE → DONE` state-reason correction and continued append-only Facts. A defect found after DONE is a new Task.
+- Verifier `verification` facts and Human `decision` facts remain separate. PASS does not imply adoption, and a later decision does not overwrite verification history.
+- If a Human rejects a DONE Task's delivery and changes its goal, delivery form, or acceptance criteria, create a new Task. Do not reopen or repurpose the DONE Task. Append a `note` Fact to the new Task identifying the replaced Task (for example `data: {"relation":"replaces","replaced_task_id":"<task-id>"}`); retain all original Task, delivery, verification, and decision facts.
 
 ## Board usage contract
 
@@ -340,7 +342,7 @@ The Orchestrator then takes the next READY Task only if the current run authoriz
 
 ## Self-check for anyone changing this Skill
 
-- No rule needs the Board to authorize a role, enforce a transition, or detect a workflow phase.
+- No rule needs the Board to authorize a role or detect a workflow phase. The DONE immutability invariant is enforced because a completed Task is a fixed ledger identity; the Board does not implement role authorization.
 - Exactly four Task-level states; RC, verification, handoff, and decisions stay in facts.
 - Nothing depends on a particular harness, model, or product.
 - Internal todos are not Board Tasks.

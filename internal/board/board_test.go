@@ -139,13 +139,12 @@ func TestQueueTaskEntersReadyExplicitly(t *testing.T) {
 	assertAuditConsistent(t, f)
 }
 
-func TestSetTaskStateRecordsAnyOfTheFourStatesExplicitly(t *testing.T) {
+func TestSetTaskStateKeepsFourStatesAndFreezesDone(t *testing.T) {
 	s, f := newService(t)
 	ctx := context.Background()
 	task := mustQueue(t, s, mustCreate(t, s, "t"))
 
-	// The Board applies no transition policy; every state is reachable from
-	// every state, including re-recording the current one.
+	// Normal lifecycle transitions, recovery, and completion remain available.
 	sequence := []struct {
 		state  domain.State
 		reason *string
@@ -153,9 +152,6 @@ func TestSetTaskStateRecordsAnyOfTheFourStatesExplicitly(t *testing.T) {
 		{domain.StateInProgress, nil},
 		{domain.StateBlocked, ptr("needs human decision")},
 		{domain.StateInProgress, nil},
-		{domain.StateDone, nil},
-		{domain.StateReady, ptr("reopened")},
-		{domain.StateDone, nil},
 		{domain.StateDone, nil},
 	}
 	for i, step := range sequence {
@@ -172,8 +168,55 @@ func TestSetTaskStateRecordsAnyOfTheFourStatesExplicitly(t *testing.T) {
 			t.Fatalf("step %d event = %s %v", i, last.Type, payload)
 		}
 	}
+	done := task
+	initialVersion := done.Version
+	initialEvents := len(taskEvents(t, s, done.ID))
+	for _, state := range []domain.State{domain.StateReady, domain.StateInProgress, domain.StateBlocked} {
+		_, err := s.SetTaskState(ctx, SetTaskStateInput{Actor: actor, Task: done.ID, ExpectedVersion: done.Version, State: state})
+		wantCode(t, err, domain.CodeTaskDoneImmutable)
+	}
+	if stored := mustGet(t, s, done.ID); stateOf(stored) != domain.StateDone || stored.Version != initialVersion || len(taskEvents(t, s, done.ID)) != initialEvents {
+		t.Fatalf("rejected DONE transitions changed task or audit: task=%+v events=%d", stored, len(taskEvents(t, s, done.ID)))
+	}
 
-	_, err := s.SetTaskState(ctx, SetTaskStateInput{Actor: actor, Task: task.ID, ExpectedVersion: task.Version, State: "IN_REVIEW"})
+	for name, update := range map[string]UpdateTaskInput{
+		"title":       {Title: ptr("replacement contract")},
+		"description": {Description: ptr("replacement description")},
+		"acceptance":  {AcceptanceCriteria: ptr("replacement criteria")},
+	} {
+		update.Actor, update.Task, update.ExpectedVersion = actor, done.ID, done.Version
+		_, err := s.UpdateTask(ctx, update)
+		if !domain.IsCode(err, domain.CodeTaskDoneImmutable) {
+			t.Errorf("DONE %s update error = %v", name, err)
+		}
+	}
+	unchangedTitle := done.Title
+	same, err := s.UpdateTask(ctx, UpdateTaskInput{Actor: actor, Task: done.ID, ExpectedVersion: done.Version, Title: &unchangedTitle})
+	if err != nil || same.Version != done.Version || len(taskEvents(t, s, done.ID)) != initialEvents {
+		t.Fatalf("DONE no-op update = %+v, %v", same, err)
+	}
+
+	// DONE-to-DONE can correct the governance summary and remains auditable.
+	correctedReason := "Human decision recorded separately"
+	done = mustSetState(t, s, done, domain.StateDone, &correctedReason)
+	last := taskEvents(t, s, done.ID)[initialEvents]
+	if last.Type != domain.EventTaskStateSet || decodePayload(t, last)["from"] != "DONE" || decodePayload(t, last)["to"] != "DONE" ||
+		!reflect.DeepEqual(done.StateReason, &correctedReason) {
+		t.Fatalf("DONE summary correction = %+v event=%+v", done, last)
+	}
+
+	// Verifier and Human facts remain append-only and distinct after DONE.
+	pass, err := s.RecordFact(ctx, RecordFactInput{Actor: actor, Task: done.ID, Kind: domain.FactVerification, Body: "PASS",
+		Verdict: ptr("PASS"), Baseline: ptr("base"), Fingerprint: ptr("fingerprint")})
+	if err != nil {
+		t.Fatal(err)
+	}
+	decision, err := s.RecordFact(ctx, RecordFactInput{Actor: actor, Task: done.ID, Kind: domain.FactDecision, Body: "Not adopted", Data: json.RawMessage(`{"decision":"reject"}`)})
+	if err != nil || pass.Kind != domain.FactVerification || decision.Kind != domain.FactDecision {
+		t.Fatalf("DONE facts pass=%+v decision=%+v err=%v", pass, decision, err)
+	}
+
+	_, err = s.SetTaskState(ctx, SetTaskStateInput{Actor: actor, Task: done.ID, ExpectedVersion: done.Version, State: "IN_REVIEW"})
 	wantCode(t, err, domain.CodeInvalidArgument)
 	_, err = s.SetTaskState(ctx, SetTaskStateInput{Actor: actor, Task: task.ID, State: domain.StateReady})
 	wantCode(t, err, domain.CodeInvalidArgument)

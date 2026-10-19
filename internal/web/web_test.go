@@ -310,23 +310,22 @@ func TestCompletedOrderingUsesLatestDoneTransitionAndDeterministicFallback(t *te
 		t.Fatalf("completion order = %v, want newest first", completedNumbers(items))
 	}
 
-	// Edits and appended facts are later events but must not change completion time.
+	// DONE definitions and lifecycle are frozen; appended facts and an audited
+	// DONE-to-DONE summary correction must not change completion time.
 	title := "edited after completion"
-	if _, err := f.ops.UpdateTask(context.Background(), ops.UpdateTaskArgs{Task: older.ID, ExpectedVersion: older.Version, Title: &title}); err != nil {
-		t.Fatal(err)
+	if _, err := f.ops.UpdateTask(context.Background(), ops.UpdateTaskArgs{Task: older.ID, ExpectedVersion: older.Version, Title: &title}); !domain.IsCode(err, domain.CodeTaskDoneImmutable) {
+		t.Fatalf("DONE definition update error = %v", err)
 	}
 	if _, err := f.ops.RecordFact(context.Background(), ops.RecordFactArgs{Task: older.ID, Kind: domain.FactNote, Body: "post completion note"}); err != nil {
 		t.Fatal(err)
 	}
+	older = f.setState(f.task(older.ID), domain.StateDone)
 	items, err = loadCompleted(context.Background(), f.ops)
 	if err != nil || items[0].Task.Number != older.Number {
-		t.Fatalf("post-completion edit/fact changed order: %v, err=%v", completedNumbers(items), err)
+		t.Fatalf("post-completion fact/reason correction changed order: %v, err=%v", completedNumbers(items), err)
 	}
-	reopened := f.setState(f.task(older.ID), domain.StateInProgress)
-	f.setState(reopened, domain.StateDone)
-	items, err = loadCompleted(context.Background(), f.ops)
-	if err != nil || items[0].Task.Number != older.Number {
-		t.Fatalf("re-completion did not become the latest completion: %v, err=%v", completedNumbers(items), err)
+	if _, err := f.ops.SetTaskState(context.Background(), ops.SetTaskStateArgs{Task: older.ID, ExpectedVersion: older.Version, State: domain.StateInProgress}); !domain.IsCode(err, domain.CodeTaskDoneImmutable) {
+		t.Fatalf("DONE reopen error = %v", err)
 	}
 
 	unknownA := completedTask{Task: domain.Task{Number: 3}}
@@ -452,6 +451,25 @@ func TestWebWritesGoThroughTheBoard(t *testing.T) {
 	if layout := boardLayout(t, f.get("/live").body); !slices.Equal(layout["BLOCKED"], []int64{1}) {
 		t.Fatalf("layout after BLOCKED %v", layout)
 	}
+	task = f.setState(task, domain.StateDone)
+	doneDrawer := f.get("/?task=1").body
+	if strings.Contains(doneDrawer, `id="action-edit"`) || !strings.Contains(doneDrawer, `data-done-task-frozen`) {
+		t.Fatal("DONE drawer must hide definition editor and explain the frozen contract")
+	}
+	state = findForm(t, doneDrawer, "/tasks/1/state", "set-state")
+	if !strings.Contains(doneDrawer, `type="hidden" name="state" value="DONE"`) || strings.Contains(doneDrawer, `<select name="state">`) {
+		t.Fatal("DONE drawer must only allow an audited DONE-to-DONE summary correction")
+	}
+	state.values.Set("state", "IN_PROGRESS") // Crafted request is still rejected server-side.
+	if query := f.post(state.action, state.values).redirect(t); query.Get("error") != domain.CodeTaskDoneImmutable {
+		t.Fatalf("crafted DONE reopen %v", query)
+	}
+	state.values.Set("state", "DONE")
+	state.values.Set("reason", "adoption decision recorded separately")
+	state.values.Set("idempotency_key", "")
+	if query := f.post(state.action, state.values).redirect(t); query.Get("notice") != "state" {
+		t.Fatalf("DONE reason correction %v", query)
+	}
 
 	// Every successful web write is exactly one audit event by the web actor.
 	events := f.events()[before:]
@@ -462,7 +480,8 @@ func TestWebWritesGoThroughTheBoard(t *testing.T) {
 		}
 		types = append(types, event.Type)
 	}
-	want := []domain.EventType{domain.EventTaskCreated, domain.EventTaskUpdated, domain.EventTaskQueued, domain.EventTaskStateSet}
+	want := []domain.EventType{domain.EventTaskCreated, domain.EventTaskUpdated, domain.EventTaskQueued,
+		domain.EventTaskStateSet, domain.EventTaskStateSet, domain.EventTaskStateSet}
 	if !slices.Equal(types, want) {
 		t.Fatalf("events %v, want %v", types, want)
 	}

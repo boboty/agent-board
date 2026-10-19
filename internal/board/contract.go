@@ -54,8 +54,8 @@ type QueueTaskInput struct {
 }
 
 // SetTaskStateInput records an explicit task-level state on a queued task.
-// Any of the four states may be recorded from any state; Reason replaces the
-// task's state reason (nil clears it).
+// DONE cannot transition to another state; a DONE-to-DONE request may update
+// its reason. Reason replaces the task's state reason (nil clears it).
 type SetTaskStateInput struct {
 	Actor           string       `json:"actor"`
 	IdempotencyKey  string       `json:"-"`

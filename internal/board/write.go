@@ -136,6 +136,10 @@ func (s *Service) UpdateTask(ctx context.Context, in UpdateTaskInput) (domain.Ta
 		if len(changes) == 0 {
 			return task, nil
 		}
+		if task.State != nil && *task.State == domain.StateDone {
+			return domain.Task{}, domain.NewError(domain.CodeTaskDoneImmutable,
+				fmt.Sprintf("task #%d is DONE; its definition is immutable", task.Number), false)
+		}
 		if err := updateTaskRow(ctx, tx, task.ID, task.Version, now,
 			"title = ?, description = ?, acceptance_criteria = ?", task.Title, task.Description, task.AcceptanceCriteria); err != nil {
 			return domain.Task{}, err
@@ -182,10 +186,10 @@ func (s *Service) QueueTask(ctx context.Context, in QueueTaskInput) (domain.Task
 	})
 }
 
-// SetTaskState records the requested task-level state on a queued task. The
-// Board applies no transition policy: which role may set which state, and
-// when, is defined by the Workflow Skill. An unqueued task has no lifecycle
-// yet; it enters READY only through QueueTask.
+// SetTaskState records the requested task-level state on a queued task. DONE
+// is immutable except for an audited DONE-to-DONE state-reason correction.
+// Other role and transition guidance is defined by the Workflow Skill. An
+// unqueued task has no lifecycle yet; it enters READY only through QueueTask.
 func (s *Service) SetTaskState(ctx context.Context, in SetTaskStateInput) (domain.Task, error) {
 	if err := in.normalize(); err != nil {
 		return domain.Task{}, err
@@ -198,6 +202,10 @@ func (s *Service) SetTaskState(ctx context.Context, in SetTaskStateInput) (domai
 		if task.State == nil {
 			return domain.Task{}, domain.NewError(domain.CodeTaskNotQueued,
 				fmt.Sprintf("task #%d has no lifecycle state until it is queued", task.Number), false)
+		}
+		if *task.State == domain.StateDone && in.State != domain.StateDone {
+			return domain.Task{}, domain.NewError(domain.CodeTaskDoneImmutable,
+				fmt.Sprintf("task #%d is DONE; it cannot leave DONE", task.Number), false)
 		}
 		if err := updateTaskRow(ctx, tx, task.ID, task.Version, now,
 			"state = ?, state_reason = ?", in.State, nullableString(in.Reason)); err != nil {

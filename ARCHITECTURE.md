@@ -84,7 +84,9 @@ record_fact
 list_events
 ```
 
-These are capabilities, not workflow rules.
+The Task ledger treats `DONE` as a fixed identity: `update_task` rejects substantive definition changes, and `set_task_state` rejects transitions away from `DONE`. A `DONE → DONE` request may correct `state_reason` and is audited; Facts remain append-only. This invariant does not authorize roles or infer workflow phases.
+
+These are capabilities, not workflow rules, subject to the DONE ledger-identity invariant above.
 
 For example, `set_task_state` records a requested state change reliably. Whether a Worker, Verifier, Orchestrator, or human should invoke it in a particular situation is defined by the Workflow Skill.
 

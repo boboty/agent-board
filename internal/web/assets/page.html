@@ -197,17 +197,24 @@
           <input type="hidden" name="return_task" value="{{$task.Number}}">
           <input type="hidden" name="expected_version" value="{{$task.Version}}">
           <label>{{$T.TargetState}}
+            {{if isState $task.State "DONE"}}
+            <input type="hidden" name="state" value="DONE">
+            {{else}}
             <select name="state">
               {{range .Board.States}}<option value="{{.}}"{{if isState $task.State .}} selected{{end}}>{{stateLabel .}} {{stateCode .}}</option>{{end}}
             </select>
+            {{end}}
           </label>
           <label>{{$T.Reason}}<textarea name="reason" rows="2">{{with $task.StateReason}}{{.}}{{end}}</textarea></label>
-          <p class="board-hint">{{$T.StateHint}}</p>
+          <p class="board-hint">{{if isState $task.State "DONE"}}{{$T.DoneReasonHint}}{{else}}{{$T.StateHint}}{{end}}</p>
           <div class="board-form-actions"><button class="btn btn-primary" type="submit" data-action="set-state">{{$T.RecordState}}</button></div>
         </form>
       </details>
       {{end}}
 
+      {{if isState $task.State "DONE"}}
+      <p class="board-hint" data-done-task-frozen>{{$T.DoneTaskFrozen}}</p>
+      {{else}}
       <details class="drawer-action" id="action-edit">
         <summary>{{$T.EditTask}}</summary>
         <form class="board-form" method="post" action="/tasks/{{$task.Number}}" data-write-form>
@@ -220,6 +227,7 @@
           <div class="board-form-actions"><button class="btn btn-primary" type="submit" data-action="save">{{$T.SaveChanges}}</button></div>
         </form>
       </details>
+      {{end}}
 
       <details class="drawer-action" id="action-fact">
         <summary>{{$T.RecordFact}}</summary>

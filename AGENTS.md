@@ -21,7 +21,7 @@ When selectively reusing code from the POC, classify it first:
 
 > **Code provides capabilities. The Skill defines the rules.**
 
-Do not encode workflow policy into Board code merely because the Workflow Skill requires a behavior.
+Do not encode workflow policy into Board code merely because the Workflow Skill requires a behavior. The accepted DONE immutability rule is a ledger identity invariant, not role authorization or workflow-phase inference.
 
 Do not infer Task state from agent runtime, leases, attempts, review outcomes, or historical heuristics. Task-level state is an explicit recorded fact.
 
