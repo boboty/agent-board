@@ -4,7 +4,7 @@
 
 > **Status: design direction, not a released protocol specification.**
 >
-> Agent Board v0.2.3 is a local-first, AI software-delivery workflow and task ledger. This paper explains the wider collaboration model it may grow toward. It does **not** describe Goals, distributed ledgers, cross-node identity, or automated capability discovery as shipped features.
+> Agent Board v0.2.4 is a local-first, AI software-delivery workflow and task ledger. This paper explains the wider collaboration model it may grow toward. It does **not** describe Goals, distributed ledgers, cross-node identity, or automated capability discovery as shipped features.
 
 ## 1. Why look beyond a task board?
 
@@ -30,7 +30,7 @@ A Goal represents an intended outcome and the scope within which work is organiz
 
 The ledger is **logically associated with the Goal**, not necessarily stored on one server, in one database, or under a global coordinator. A node may organize its own Goal and may simultaneously execute a Task for another Goal.
 
-A Goal is a **future conceptual layer**. In v0.2.3 the implemented scope is a task ledger local to a Git clone, not a networked Goal ledger.
+A Goal is a **future conceptual layer**. In v0.2.4 the implemented scope is a task ledger local to a Git clone, not a networked Goal ledger.
 
 ### Task — the unit of delegation
 
@@ -106,7 +106,7 @@ These are **workflow rules**, not a cryptographically enforced trust system. In 
 | Workflow Skill defining Worker / Verifier separation | Governance schemes for different participants and domains |
 | CLI, MCP, and Web interfaces | Capability discovery, federation, and differentiated node participation |
 
-No part of this whitepaper changes the current v0.2.3 API, lifecycle, or compatibility contract. Any new implementation should begin with an observed use case and a clear acceptance model, not abstract infrastructure built in anticipation of a hypothetical network.
+No part of this whitepaper changes the current v0.2.4 API, lifecycle, or compatibility contract. Any new implementation should begin with an observed use case and a clear acceptance model, not abstract infrastructure built in anticipation of a hypothetical network.
 
 ## 7. Guiding questions
 

@@ -40,6 +40,15 @@ aboard history 12
 aboard events --task 12
 ```
 
+Inspect local ledgers (from any directory, read-only, never creates a database):
+
+```bash
+aboard project list
+aboard project show PROJECT_ID
+```
+
+Use the full 26-character uppercase ID from the list. See [Operations](operations_EN.md) for upgrades, migrations, and deletion.
+
 CLI mutations require a writer-supplied actor label for traceability; it is not authenticated identity:
 
 ```bash

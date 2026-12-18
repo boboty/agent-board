@@ -2,11 +2,23 @@
 
 ## 升级
 
+从 Release 下载对应平台的 `aboard`（当前为 v0.2.4），或使用 Go 安装：
+
 ```bash
 go install github.com/boboty/agent-board/cmd/aboard@latest
 aboard version
 aboard doctor
 ```
+
+在 v0.2.3 及更早版本中，`aboard board` 等普通命令会自动创建并迁移数据库；从 v0.2.4 起只有 `aboard init` 才会新建账本，普通命令、`doctor` 和 `check` 都要求数据库已存在。
+
+升级到 v0.2.4 前：
+
+1. 停止在这台机器上打开的 Web Board，以及为各 Harness 启动的 MCP 服务；v0.2.4 的客户端会持有共享锁，旧版进程不参与该锁。
+2. 统一升级 CLI、MCP 配置指向的 binary 和 Web，避免同一账本混用新旧版本。v0.2.4 会把现有数据库迁移到 schema 4，迁移后旧版 binary 无法再打开。
+3. 运行 `aboard project list` 核对账本，再运行 `aboard doctor` 和 `aboard check` 确认当前项目仍在原位。
+
+`aboard project list` 只读，不创建数据库或执行迁移，可以安全地在升级前后运行。
 
 如果 `doctor` 报告已安装 Skill 与当前 binary 内嵌内容不同，可显式覆盖：
 
@@ -17,7 +29,7 @@ aboard skill install --force management
 aboard skill install --force workflow
 ```
 
-普通 `skill install` 会补齐缺少的 Skill，并保留内容不同的已安装版本。
+普通 `skill install` 会补齐缺少的 Skill，并保留内容不同的已安装版本。Skill 内容随 binary 分发，升级 binary 后需要重新安装 Skill 才会生效；`aboard skill check` 应显示 `current`。从 v0.2.3 升级到 v0.2.4 时 workflow Skill 内容已变化，management Skill 未变化，升级后运行 `aboard skill install` 即可更新。
 
 ## 项目身份
 

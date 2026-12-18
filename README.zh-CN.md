@@ -90,7 +90,7 @@ Agent 可以自己管理执行步骤，但跨 Agent、跨会话、跨 Harness �
 
 ## 长期方向
 
-当前产品首先服务于 AI 辅助软件研发。更长期的方向，是探索一种不绑定模型、Harness 或单一中心调度者的协作协议：**Goal 拥有账本，Task 承载契约，Delivery 携带证据，Governance 决定是否接受。** 这是设计方向，**不代表 v0.2.3 已经实现 Goal 对象或跨节点协作。**
+当前产品首先服务于 AI 辅助软件研发。更长期的方向，是探索一种不绑定模型、Harness 或单一中心调度者的协作协议：**Goal 拥有账本，Task 承载契约，Delivery 携带证据，Governance 决定是否接受。** 这是设计方向，**不代表 v0.2.4 已经实现 Goal 对象或跨节点协作。**
 
 [阅读项目白皮书 →](docs/WHITEPAPER.zh-CN.md)
 
@@ -99,6 +99,6 @@ Agent 可以自己管理执行步骤，但跨 Agent、跨会话、跨 Harness �
 - [让 Agent 安装](docs/install-with-agent.md) · [第一个 Task](docs/first-task.md) · [日常使用](docs/usage.md)
 - [工作流规范](workflow/SKILL.md) · [最佳实践](docs/best-practices.md) · [升级与运维](docs/operations.md)
 - [产品定义](PRODUCT.md) · [技术架构](ARCHITECTURE.md) · [从源码开发](docs/development.md)
-- [白皮书](docs/WHITEPAPER.zh-CN.md) · [Whitepaper (English)](docs/WHITEPAPER.md)
+- [版本变更](CHANGELOG.md) · [白皮书](docs/WHITEPAPER.zh-CN.md) · [Whitepaper (English)](docs/WHITEPAPER.md)
 
 **许可证：** Apache-2.0。第三方代码归属详见 [LICENSE](LICENSE) 与 [NOTICE](NOTICE)。

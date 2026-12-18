@@ -2,11 +2,23 @@
 
 ## Upgrade
 
+Download the `aboard` release for your platform (currently v0.2.4), or install with Go:
+
 ```bash
 go install github.com/boboty/agent-board/cmd/aboard@latest
 aboard version
 aboard doctor
 ```
+
+Before v0.2.4, commands such as `aboard board` created and migrated the database automatically. From v0.2.4, only `aboard init` creates a ledger; ordinary commands, `doctor`, and `check` require an existing database.
+
+Before upgrading to v0.2.4:
+
+1. Stop any Web Board and the MCP services started for each harness. v0.2.4 clients hold a shared lock; older processes do not participate in it.
+2. Upgrade the CLI, the binary referenced by MCP configuration, and the Web together rather than mixing versions on one ledger. v0.2.4 migrates existing databases to schema 4, and older binaries cannot open a migrated database.
+3. Run `aboard project list` to check the ledgers, then `aboard doctor` and `aboard check` to confirm the current project still resolves.
+
+`aboard project list` is read-only and safe before or after an upgrade; it does not create databases or apply migrations.
 
 If `doctor` reports installed Skill content that differs from the current binary's embedded version, replace it explicitly:
 
@@ -17,7 +29,7 @@ aboard skill install --force management
 aboard skill install --force workflow
 ```
 
-Regular `skill install` adds missing Skills and preserves installed content that differs.
+Regular `skill install` adds missing Skills and preserves installed content that differs. Skills ship inside the binary, so they only change after the binary is upgraded and the Skills are reinstalled; `aboard skill check` should report `current`. Between v0.2.3 and v0.2.4 the workflow Skill changed and the management Skill did not; running `aboard skill install` after the upgrade updates it.
 
 ## Project identity
 

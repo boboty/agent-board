@@ -40,6 +40,15 @@ aboard history 12
 aboard events --task 12
 ```
 
+检查本机账本（任意目录，只读，不创建数据库）：
+
+```bash
+aboard project list
+aboard project show PROJECT_ID
+```
+
+`PROJECT_ID` 使用列表中的完整 26 位大写 ID。升级、迁移与删除说明见[运维说明](operations.md)。
+
 CLI 写操作需要由写入方提供 actor 记录标签；该标签用于追溯操作来源，不代表身份认证：
 
 ```bash
