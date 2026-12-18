@@ -289,12 +289,42 @@ func runClean(ctx context.Context, args []string, env Env) error {
 		return err
 	}
 	root := filepath.Dir(project.DataDir)
+	if _, statErr := os.Lstat(project.DataDir); errors.Is(statErr, os.ErrNotExist) {
+		return removeLeftoverIdentity(env, project, *yes)
+	} else if statErr != nil {
+		return domain.WrapError(statErr, "PROJECT_CLEAN_FAILED", statErr.Error()+"; project identity was kept", false)
+	}
 	item, err := workspace.Show(ctx, root, project.Identity.ProjectID)
 	if err != nil {
 		return domain.WrapError(err, "PROJECT_CLEAN_FAILED", err.Error()+"; project identity was kept", false)
 	}
 	item.ProjectName = &project.Identity.Name
 	return removeProject(ctx, env, root, item, &project, *yes)
+}
+
+// removeLeftoverIdentity clears an identity whose ledger directory is gone.
+// Board data cannot be removed because none exists; a partially present
+// ledger is reported instead so nothing is deleted without inspection.
+func removeLeftoverIdentity(env Env, project projectconfig.Project, yes bool) error {
+	fmt.Fprintf(env.Stdout, "Project: %s (project_id %s)\nNo ledger directory exists at %s.\nRemove leftover Git identity: %s\n",
+		project.Identity.Name, project.Identity.ProjectID, project.DataDir, project.IdentityPath)
+	if !yes {
+		fmt.Fprint(env.Stdout, "Remove this project's leftover Agent Board identity? [y/N] ")
+		line, err := bufio.NewReader(env.Stdin).ReadString('\n')
+		if err != nil && !errors.Is(err, io.EOF) {
+			return fmt.Errorf("cannot read confirmation: %w", err)
+		}
+		answer := strings.TrimSpace(line)
+		if !strings.EqualFold(answer, "y") && !strings.EqualFold(answer, "yes") {
+			fmt.Fprintln(env.Stdout, "Cleanup cancelled; nothing was removed.")
+			return nil
+		}
+	}
+	if err := workspace.RemoveIdentity(&project); err != nil {
+		return domain.WrapError(err, "PROJECT_CLEAN_FAILED", err.Error()+"; project identity was kept", false)
+	}
+	fmt.Fprintln(env.Stdout, "Leftover project identity removed.")
+	return nil
 }
 
 func removeProject(ctx context.Context, env Env, root string, item workspace.Summary, project *projectconfig.Project, yes bool) error {
@@ -1141,7 +1171,7 @@ func runDoctor(ctx context.Context, args []string, env Env) error {
 			lines = append(lines, doctorLine{"Board", "PROBLEM", "Could not resolve the database path: " + locateErr.Error(), "Check HOME and the Agent Board data directory configuration."})
 			healthy = false
 		} else if info, statErr := os.Stat(databasePath); errors.Is(statErr, os.ErrNotExist) {
-			lines = append(lines, doctorLine{"Board", "MISSING", databasePath, "The database has not been created; running `aboard board` will initialize it as part of normal operation."})
+			lines = append(lines, doctorLine{"Board", "MISSING", databasePath, "The database is missing and is not recreated automatically. Restore it from a backup, or remove the leftover identity with `aboard clean` and then run `aboard init` to create a new ledger."})
 			healthy = false
 		} else if statErr != nil {
 			lines = append(lines, doctorLine{"Board", "PROBLEM", databasePath + ": " + statErr.Error(), "Check access to the database path and its parent directory."})

@@ -394,6 +394,36 @@ func TestCleanInteractiveConfirmation(t *testing.T) {
 	}
 }
 
+// A Git identity left behind after its ledger directory is gone can be
+// cleared from the project, so the project is not stranded on every command.
+func TestCleanRemovesLeftoverIdentity(t *testing.T) {
+	p := newProject(t)
+	identityPath := filepath.Join(p.repo, ".git", "agent-board.json")
+	identity := decode[struct {
+		ProjectID string `json:"project_id"`
+	}](t, mustRead(t, identityPath))
+	dataDir := filepath.Join(p.home, ".agent-board", identity.ProjectID)
+	if err := os.RemoveAll(dataDir); err != nil {
+		t.Fatal(err)
+	}
+	r := p.run(p.repo, "clean", "--yes")
+	t.Logf("clean leftover identity: exit=%d stdout=%q stderr=%q", r.code, r.stdout, r.stderr)
+	if r.code != 0 || !strings.Contains(r.stdout, "No ledger directory exists at "+dataDir) || !strings.Contains(r.stdout, "Leftover project identity removed.") {
+		t.Fatalf("leftover identity output: %+v", r)
+	}
+	if _, err := os.Stat(identityPath); !os.IsNotExist(err) {
+		t.Fatalf("leftover identity still present: %v", err)
+	}
+	if _, err := os.Stat(dataDir); !os.IsNotExist(err) {
+		t.Fatalf("clean created the ledger directory: %v", err)
+	}
+	r = p.run(p.repo, "check")
+	t.Logf("check after leftover cleanup: exit=%d stdout=%q stderr=%q", r.code, r.stdout, r.stderr)
+	if r.code != 1 || r.errorCode(t) != "PROJECT_NOT_FOUND" {
+		t.Fatalf("check after cleanup: %+v", r)
+	}
+}
+
 func TestCleanIdentityRemovalFailureReportsPartialCleanup(t *testing.T) {
 	p := newProject(t)
 	identityPath := filepath.Join(p.repo, ".git", "agent-board.json")

@@ -122,6 +122,73 @@ func TestMissingDataDirectoryNotCreatedOnOpen(t *testing.T) {
 
 }
 
+// A leftover identity is removable only when its ledger directory is gone.
+// Any partially present ledger is retained so nothing is deleted unexamined.
+func TestRemoveIdentityRequiresAbsentLedger(t *testing.T) {
+	home := testHome(t)
+	clone := t.TempDir()
+	git(t, clone, "init", "-q")
+	identityPath := filepath.Join(clone, ".git", projectconfig.IdentityFileName)
+	identity := `{"version": 2, "project_id": "01M3VN4DT676SGJ90T58JRB13R", "name": "fixture"}`
+	if err := os.WriteFile(identityPath, []byte(identity), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	project, err := Locate(clone, home)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	if err := os.MkdirAll(project.DataDir, 0o700); err != nil {
+		t.Fatal(err)
+	}
+	if err := RemoveIdentity(&project); err == nil {
+		t.Fatal("removed identity while its ledger directory exists")
+	}
+	if _, err := os.Stat(identityPath); err != nil {
+		t.Fatalf("identity removed with a present ledger directory: %v", err)
+	}
+	if err := os.Remove(project.DataDir); err != nil {
+		t.Fatal(err)
+	}
+
+	if err := RemoveIdentity(&project); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := os.Stat(identityPath); !os.IsNotExist(err) {
+		t.Fatalf("leftover identity still present: %v", err)
+	}
+	if _, err := os.Stat(clone); err != nil {
+		t.Fatalf("repository contents changed: %v", err)
+	}
+}
+
+// A changed identity is never removed, even when the ledger directory is
+// already gone.
+func TestRemoveIdentityRejectsChangedIdentity(t *testing.T) {
+	home := testHome(t)
+	clone := t.TempDir()
+	git(t, clone, "init", "-q")
+	identityPath := filepath.Join(clone, ".git", projectconfig.IdentityFileName)
+	identity := `{"version": 2, "project_id": "01M3VN4DT676SGJ90T58JRB13R", "name": "fixture"}`
+	if err := os.WriteFile(identityPath, []byte(identity), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	project, err := Locate(clone, home)
+	if err != nil {
+		t.Fatal(err)
+	}
+	replacement := `{"version": 2, "project_id": "01M54V1GJDH4GY6D2C6VZBTP3Y", "name": "replaced"}`
+	if err := os.WriteFile(identityPath, []byte(replacement), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	if err := RemoveIdentity(&project); err == nil {
+		t.Fatal("removed an identity that no longer matches the located project")
+	}
+	if got, err := os.ReadFile(identityPath); err != nil || string(got) != replacement {
+		t.Fatalf("identity changed: %q %v", got, err)
+	}
+}
+
 // Two git worktrees of one repository share the identity in the Git common
 // directory, with nothing committed, and so resolve, open, and see one Board.
 func TestWorktreesShareOneBoard(t *testing.T) {

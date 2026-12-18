@@ -250,6 +250,26 @@ func checkIdentity(project *projectconfig.Project, id string) error {
 	return nil
 }
 
+// RemoveIdentity removes only an identified project's Git identity. It is for
+// a ledger that is already absent: no Board data is touched, and the identity
+// must still match the located project. A partially present ledger is not
+// removed this way.
+func RemoveIdentity(project *projectconfig.Project) error {
+	id := project.Identity.ProjectID
+	if err := checkIdentity(project, id); err != nil {
+		return err
+	}
+	if _, err := os.Lstat(project.DataDir); err == nil {
+		return fmt.Errorf("ledger directory still exists: %s", project.DataDir)
+	} else if !errors.Is(err, fs.ErrNotExist) {
+		return err
+	}
+	if err := checkIdentity(project, id); err != nil {
+		return err
+	}
+	return os.Remove(project.IdentityPath)
+}
+
 // SQLite can rebuild an invalid WAL index even on a read-only connection.
 // Require a recognizable pair before letting SQLite access a live WAL.
 func checkSidecars(path string, wal, shm os.FileInfo) error {

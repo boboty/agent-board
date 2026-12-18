@@ -254,6 +254,87 @@ func TestCleanCancellationPreservesProjectContents(t *testing.T) {
 	}
 }
 
+// A Git identity whose ledger directory is gone must still be clearable, so a
+// missing database does not strand the project on every command.
+func TestCleanRemovesLeftoverIdentity(t *testing.T) {
+	for _, test := range []struct {
+		name  string
+		args  []string
+		stdin string
+	}{
+		{name: "yes", args: []string{"clean", "--yes"}},
+		{name: "interactive confirmation", args: []string{"clean"}, stdin: "y\n"},
+	} {
+		t.Run(test.name, func(t *testing.T) {
+			h := newHarness(t)
+			identityPath := localIdentity(h.repo)
+			identity := decodeJSON[projectconfig.Identity](t, string(mustRead(t, identityPath)))
+			dataDir := filepath.Join(h.env.Home, ".agent-board", identity.ProjectID)
+			if err := os.RemoveAll(dataDir); err != nil {
+				t.Fatal(err)
+			}
+			repoBefore := snapshotTree(t, h.repo)
+			code, output, stderr := h.run(test.stdin, test.args...)
+			if code != ExitOK || stderr != "" || !strings.Contains(output, "No ledger directory exists at "+dataDir) || !strings.Contains(output, "Leftover project identity removed.") {
+				t.Fatalf("leftover clean exit %d stdout %q stderr %q", code, output, stderr)
+			}
+			if _, err := os.Stat(identityPath); !os.IsNotExist(err) {
+				t.Fatalf("leftover identity still exists: %v", err)
+			}
+			if _, err := os.Stat(dataDir); !os.IsNotExist(err) {
+				t.Fatalf("clean created the ledger directory: %v", err)
+			}
+			// Only the identity may change; repository content must be untouched.
+			delete(repoBefore, identityPath)
+			if after := snapshotTree(t, h.repo); !reflect.DeepEqual(repoBefore, after) {
+				t.Fatalf("leftover clean changed repository contents: before %v after %v", repoBefore, after)
+			}
+		})
+	}
+}
+
+// Cancelling or declining a leftover-identity clean leaves the identity in place.
+func TestCleanLeftoverIdentityRequiresConfirmation(t *testing.T) {
+	for _, stdin := range []string{"", "no\n"} {
+		h := newHarness(t)
+		identityPath := localIdentity(h.repo)
+		identity := decodeJSON[projectconfig.Identity](t, string(mustRead(t, identityPath)))
+		dataDir := filepath.Join(h.env.Home, ".agent-board", identity.ProjectID)
+		if err := os.RemoveAll(dataDir); err != nil {
+			t.Fatal(err)
+		}
+		code, output, stderr := h.run(stdin, "clean")
+		if code != ExitOK || stderr != "" || !strings.Contains(output, "Cleanup cancelled; nothing was removed.") {
+			t.Fatalf("leftover refusal exit %d stdout %q stderr %q", code, output, stderr)
+		}
+		if _, err := os.Stat(identityPath); err != nil {
+			t.Fatalf("refused clean removed the identity: %v", err)
+		}
+	}
+}
+
+// A ledger directory that exists but cannot be inspected is never deleted as
+// a leftover identity; the error keeps the identity in place.
+func TestCleanDoesNotTreatUnreadableLedgerAsLeftover(t *testing.T) {
+	h := newHarness(t)
+	identityPath := localIdentity(h.repo)
+	identity := decodeJSON[projectconfig.Identity](t, string(mustRead(t, identityPath)))
+	dataDir := filepath.Join(h.env.Home, ".agent-board", identity.ProjectID)
+	if err := os.RemoveAll(filepath.Join(dataDir, "board.db")); err != nil {
+		t.Fatal(err)
+	}
+	code, stdout, stderr := h.run("", "clean", "--yes")
+	if code != ExitError || !strings.Contains(stderr, "PROJECT_CLEAN_FAILED") || !strings.Contains(stderr, "project identity was kept") || strings.Contains(stdout, "Leftover project identity removed.") {
+		t.Fatalf("partial ledger clean exit %d stdout %q stderr %q", code, stdout, stderr)
+	}
+	if _, err := os.Stat(identityPath); err != nil {
+		t.Fatalf("partial ledger clean removed the identity: %v", err)
+	}
+	if _, err := os.Stat(dataDir); err != nil {
+		t.Fatalf("partial ledger clean removed the ledger directory: %v", err)
+	}
+}
+
 func TestSkillCommands(t *testing.T) {
 	home := t.TempDir()
 	h := &harness{t: t, env: Env{Home: home}}
@@ -555,6 +636,14 @@ func TestDoctorReportsHealthyAndMissingComponentsWithoutWriting(t *testing.T) {
 	assertDoctorEnglish(t, out)
 	if code != ExitError || stderr != "" || !strings.Contains(out, "Board    MISSING") || !strings.Contains(out, "Next step:") {
 		t.Fatalf("missing database doctor exit %d stdout %q stderr %q", code, out, stderr)
+	}
+	if strings.Contains(out, "aboard board` will initialize") {
+		t.Fatalf("doctor claims a missing database is created by ordinary commands: %q", out)
+	}
+	for _, want := range []string{"is missing and is not recreated automatically", "`aboard clean`", "`aboard init`"} {
+		if !strings.Contains(out, want) {
+			t.Fatalf("missing database doctor next step %q does not mention %q", out, want)
+		}
 	}
 	if after := snapshotTree(t, h.env.Home, h.repo); !reflect.DeepEqual(before, after) {
 		t.Fatalf("doctor changed files while reporting missing DB: before %v after %v", before, after)

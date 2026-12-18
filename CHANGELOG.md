@@ -2,6 +2,11 @@
 
 Notable changes to Agent Board. Versions follow semantic versioning; each release is published from an annotated `v*` Git tag through the Release workflow.
 
+## [Unreleased]
+
+- `aboard doctor` no longer says a missing database is created by ordinary commands. It reports that the database is not recreated automatically and points to `aboard clean` plus `aboard init`.
+- `aboard clean` now clears a leftover Git identity whose ledger directory is already gone, instead of failing. It removes only the identity, and only after confirming the directory is absent and the identity still matches. A ledger directory that exists but cannot be read still goes through the normal checked removal path and keeps the identity on failure.
+
 ## [0.2.4] - 2026-12-18
 
 Baseline commit `48ca653`. This release makes the local ledger an explicit, inspectable object and stops ordinary commands from creating databases implicitly.

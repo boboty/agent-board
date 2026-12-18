@@ -46,7 +46,7 @@ aboard project show PROJECT_ID
 
 Both commands read existing ledgers under `~/.agent-board` without creating or migrating databases. JSON includes `project_id`, `project_name` (null for an unknown legacy name), `database_path`, and `task_count`. Ignore the count for entries with an `error`.
 
-Only `init` creates a ledger. Ordinary access fails if a Git identity remains but its database is missing. Check the path and `database_exists` with `aboard check`. Stop old services and upgrade all clients together. Ordinary access and `check` may migrate existing databases beyond older clients’ supported schema.
+Only `init` creates a ledger. Ordinary access fails if a Git identity remains but its database is missing. Check the path and `database_exists` with `aboard check` so a missing history is not mistaken for an empty ledger. The database is never recreated automatically; when the old history is no longer needed, run `aboard clean` inside that project to clear the leftover identity, then `aboard init` to create a new ledger. `clean` removes the identity only when the ledger directory is verifiably gone; a directory that still exists goes through the normal checked removal path, never a guessed deletion. Stop old services before upgrading and upgrade all clients together. Ordinary access and `check` may migrate existing databases beyond older clients’ supported schema.
 
 ## Permanent removal
 
