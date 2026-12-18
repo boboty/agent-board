@@ -19,6 +19,7 @@ import (
 	"sync"
 	"time"
 
+	"github.com/boboty/agent-board/internal/domain"
 	_ "modernc.org/sqlite"
 )
 
@@ -51,13 +52,15 @@ type RetryPolicy struct {
 
 // Options contains test and production injection points for Open.
 type Options struct {
-	RetryPolicy *RetryPolicy
+	ExistingOnly bool
+	RetryPolicy  *RetryPolicy
 }
 
 // DB is a configured SQLite connection pool. Its parent directory must exist
 // before Open is called; Open creates neither directories nor schema objects.
 type DB struct {
 	pool   *sql.DB
+	lock   *os.File
 	retry  retryPolicy
 	path   string
 	mu     sync.Mutex
@@ -91,8 +94,20 @@ func Open(ctx context.Context, path string, options Options) (*DB, error) {
 		return nil, configurationError(err, "SQLite retry policy is invalid")
 	}
 
-	pool, err := sql.Open(driverName, dataSourceName(absPath))
+	dsn := dataSourceName(absPath)
+	var lock *os.File
+	if options.ExistingOnly {
+		lock, err = Lock(absPath, false)
+		if err != nil {
+			return nil, err
+		}
+		dsn += "&mode=rw"
+	}
+	pool, err := sql.Open(driverName, dsn)
 	if err != nil {
+		if lock != nil {
+			lock.Close()
+		}
 		return nil, TranslateError(err)
 	}
 	pool.SetMaxOpenConns(defaultMaxOpenConns)
@@ -100,9 +115,12 @@ func Open(ctx context.Context, path string, options Options) (*DB, error) {
 	pool.SetConnMaxLifetime(0)
 	pool.SetConnMaxIdleTime(0)
 
-	db := &DB{pool: pool, retry: retry, path: absPath}
+	db := &DB{lock: lock, pool: pool, retry: retry, path: absPath}
 	if err := db.verify(ctx); err != nil {
 		closeErr := pool.Close()
+		if lock != nil {
+			lock.Close()
+		}
 		return nil, TranslateError(errors.Join(err, closeErr))
 	}
 	return db, nil
@@ -174,5 +192,39 @@ func (db *DB) Close(ctx context.Context) error {
 	db.closed = true
 	_, checkpointErr := db.pool.ExecContext(ctx, "PRAGMA wal_checkpoint(PASSIVE)")
 	closeErr := db.pool.Close()
+	if db.lock != nil {
+		closeErr = errors.Join(closeErr, db.lock.Close())
+	}
 	return TranslateError(errors.Join(checkpointErr, closeErr))
+}
+
+// Regular rejects redirections and files shared with unrelated paths.
+func Regular(path string) (os.FileInfo, error) {
+	info, err := os.Lstat(path)
+	if err != nil {
+		return nil, err
+	}
+	if !info.Mode().IsRegular() || !singleLink(path, info) {
+		return nil, fmt.Errorf("unexpected file or link: %s", path)
+	}
+	return info, nil
+}
+
+// Lock holds a shared lock for the lifetime of a client, including idle
+// services, or a nonblocking exclusive lock for removal.
+func Lock(path string, exclusive bool) (*os.File, error) {
+	info, err := Regular(path)
+	if err != nil {
+		return nil, domain.WrapError(err, domain.CodeStorageUnavailable, "missing or invalid board database "+path, false)
+	}
+	f, err := lockFile(path, exclusive)
+	if err != nil {
+		return nil, domain.WrapError(err, domain.CodeStorageUnavailable, "board busy or inaccessible: "+path, false)
+	}
+	actual, err := os.Lstat(path)
+	if err != nil || !os.SameFile(info, actual) {
+		f.Close()
+		return nil, domain.NewError(domain.CodeStorageUnavailable, "database changed: "+path, false)
+	}
+	return f, nil
 }

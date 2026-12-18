@@ -16,6 +16,7 @@ import (
 	"github.com/boboty/agent-board/internal/domain"
 	"github.com/boboty/agent-board/internal/ids"
 	"github.com/boboty/agent-board/internal/projectconfig"
+	"github.com/boboty/agent-board/internal/sqlite"
 	"github.com/boboty/agent-board/migrations"
 )
 
@@ -46,13 +47,14 @@ func Locate(start string, home string) (projectconfig.Project, error) {
 	return project, nil
 }
 
-// Open creates the project data directory when missing (a fresh clone or a
-// new machine), then opens and migrates the Board bound to the project ID.
+// Open requires an existing ledger. Only Init may create one.
 func Open(ctx context.Context, project projectconfig.Project) (*board.Service, error) {
-	if err := os.MkdirAll(project.DataDir, 0o700); err != nil {
-		return nil, domain.WrapError(err, domain.CodeStorageUnavailable, "cannot create project data directory "+project.DataDir, false)
-	}
-	return board.Open(ctx, board.Config{DatabasePath: project.DatabasePath, ProjectID: project.Identity.ProjectID})
+	return board.Open(ctx, board.Config{
+		DatabasePath: project.DatabasePath,
+		ProjectID:    project.Identity.ProjectID,
+		ProjectName:  project.Identity.Name,
+		SQLite:       sqlite.Options{ExistingOnly: true},
+	})
 }
 
 // Init creates a new local identity for the Git repository containing dir and
@@ -68,6 +70,13 @@ func Init(ctx context.Context, dir string, home, name string) (projectconfig.Pro
 	}
 	project, err := projectconfig.Initialize(dir, generator, dataRoot, name)
 	if err != nil {
+		return projectconfig.Project{}, err
+	}
+	f, err := os.OpenFile(project.DatabasePath, os.O_CREATE|os.O_EXCL|os.O_WRONLY, 0600)
+	if err != nil {
+		return projectconfig.Project{}, domain.WrapError(err, domain.CodeStorageUnavailable, "cannot create board database", false)
+	}
+	if err := f.Close(); err != nil {
 		return projectconfig.Project{}, err
 	}
 	service, err := Open(ctx, project)

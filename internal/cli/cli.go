@@ -62,6 +62,9 @@ const usage = `usage: aboard <command> [flags]
 
 Project:
   init [--name NAME]           create this Git repository's local identity and shared Board database
+  project list                 list local ledgers without Git or migrations
+  project show PROJECT_ID      inspect one ledger by full ID (read-only)
+  project delete PROJECT_ID [--yes]  permanently remove one ledger, keeping Git identity
   clean [--yes]                remove this project's identity and shared Board data
   uninstall [--yes] [--force]  remove aboard, its Skills, and all local Board data
   check                        show project discovery and database location
@@ -179,7 +182,9 @@ func run(ctx context.Context, args []string, env Env) error {
 	case "init":
 		return runInit(ctx, rest, env)
 	case "clean":
-		return runClean(rest, env)
+		return runClean(ctx, rest, env)
+	case "project":
+		return runProject(ctx, rest, env)
 	case "uninstall":
 		return runUninstall(rest, env)
 	case "check":
@@ -232,9 +237,50 @@ func run(ctx context.Context, args []string, env Env) error {
 	}
 }
 
-func runClean(args []string, env Env) error {
+func runProject(ctx context.Context, args []string, env Env) error {
+	root, err := projectconfig.ResolveDataRoot(env.Home)
+	if err != nil {
+		return err
+	}
+	if len(args) == 0 {
+		return usagef("project: expected list, show or delete")
+	}
+	c := newCommand("project "+args[0], env)
+	switch args[0] {
+	case "list":
+		if _, err := c.parse(args[1:], 0, 0); err != nil {
+			return err
+		}
+		items, err := workspace.List(ctx, root)
+		if err != nil {
+			return err
+		}
+		return writeJSON(env.Stdout, items)
+	case "show", "delete":
+		var yes bool
+		if args[0] == "delete" {
+			c.flags.BoolVar(&yes, "yes", false, "confirm permanent deletion without prompting")
+		}
+		pos, err := c.parse(args[1:], 1, 1)
+		if err != nil {
+			return err
+		}
+		item, err := workspace.Show(ctx, root, pos[0])
+		if err != nil {
+			return err
+		}
+		if args[0] == "show" {
+			return writeJSON(env.Stdout, item)
+		}
+		return removeProject(ctx, env, root, item, nil, yes)
+	default:
+		return usagef("project: expected list, show or delete")
+	}
+}
+
+func runClean(ctx context.Context, args []string, env Env) error {
 	c := newCommand("clean", env)
-	yes := c.flags.Bool("yes", false, "confirm removal without prompting")
+	yes := c.flags.Bool("yes", false, "confirm permanent deletion without prompting")
 	if _, err := c.parse(args, 0, 0); err != nil {
 		return err
 	}
@@ -242,14 +288,33 @@ func runClean(args []string, env Env) error {
 	if err != nil {
 		return err
 	}
-	identityPath := project.IdentityPath
-	fmt.Fprintf(env.Stdout, "Project: %s (project_id %s)\n", project.Identity.Name, project.Identity.ProjectID)
-	fmt.Fprintf(env.Stdout, "Project identity: %s\nBoard data: %s\n", identityPath, project.DataDir)
-	if !*yes {
-		fmt.Fprint(env.Stdout, "Remove this project's Agent Board data and identity? [y/N] ")
-		line, readErr := bufio.NewReader(env.Stdin).ReadString('\n')
-		if readErr != nil && !errors.Is(readErr, io.EOF) {
-			return domain.NewError("PROJECT_CLEAN_FAILED", "cannot read confirmation; nothing was removed", false)
+	root := filepath.Dir(project.DataDir)
+	item, err := workspace.Show(ctx, root, project.Identity.ProjectID)
+	if err != nil {
+		return domain.WrapError(err, "PROJECT_CLEAN_FAILED", err.Error()+"; project identity was kept", false)
+	}
+	item.ProjectName = &project.Identity.Name
+	return removeProject(ctx, env, root, item, &project, *yes)
+}
+
+func removeProject(ctx context.Context, env Env, root string, item workspace.Summary, project *projectconfig.Project, yes bool) error {
+	name := "(unknown)"
+	if item.ProjectName != nil {
+		name = *item.ProjectName
+	}
+	fmt.Fprintf(env.Stdout, "Project: %s (project_id %s)\nPermanently remove shared ledger for all worktrees (%d tasks, no backup): %s and SQLite sidecars\n", name, item.ProjectID, item.TaskCount, item.DatabasePath)
+	prompt := "Remove this ledger only?"
+	if project != nil {
+		fmt.Fprintln(env.Stdout, "Remove Git identity:", project.IdentityPath)
+		prompt = "Remove this project's Agent Board data and identity?"
+	} else {
+		fmt.Fprintln(env.Stdout, "Any Git identity will remain.")
+	}
+	if !yes {
+		fmt.Fprint(env.Stdout, prompt+" [y/N] ")
+		line, err := bufio.NewReader(env.Stdin).ReadString('\n')
+		if err != nil && !errors.Is(err, io.EOF) {
+			return fmt.Errorf("cannot read confirmation: %w", err)
 		}
 		answer := strings.TrimSpace(line)
 		if !strings.EqualFold(answer, "y") && !strings.EqualFold(answer, "yes") {
@@ -257,13 +322,14 @@ func runClean(args []string, env Env) error {
 			return nil
 		}
 	}
-	if err := os.RemoveAll(project.DataDir); err != nil {
-		return domain.WrapError(err, "PROJECT_CLEAN_FAILED", "cannot remove Board data directory "+project.DataDir+"; project identity was kept", false)
+	if err := workspace.Delete(ctx, root, item.ProjectID, project); err != nil {
+		return domain.WrapError(err, "PROJECT_CLEAN_FAILED", err.Error(), false)
 	}
-	if err := os.Remove(identityPath); err != nil {
-		return domain.WrapError(err, "PROJECT_CLEAN_FAILED", "Board data was removed, but cannot remove project identity "+identityPath, false)
+	if project != nil {
+		fmt.Fprintln(env.Stdout, "Project Agent Board data and identity removed.")
+	} else {
+		fmt.Fprintln(env.Stdout, "Ledger removed.")
 	}
-	fmt.Fprintln(env.Stdout, "Project Agent Board data and identity removed.")
 	return nil
 }
 

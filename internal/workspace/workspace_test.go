@@ -88,8 +88,8 @@ func TestLocateWithoutIdentity(t *testing.T) {
 }
 
 // A local identity whose data directory is missing (e.g. after the data was
-// removed) is reported by Check without creating anything; Open creates it.
-func TestMissingDataDirectoryCreatedOnOpen(t *testing.T) {
+// removed) is reported by Check without creating anything; Open also refuses.
+func TestMissingDataDirectoryNotCreatedOnOpen(t *testing.T) {
 	ctx := context.Background()
 	home := testHome(t)
 	clone := t.TempDir()
@@ -113,14 +113,13 @@ func TestMissingDataDirectoryCreatedOnOpen(t *testing.T) {
 		t.Fatalf("check created the data directory: %v", err)
 	}
 
-	service, err := Open(ctx, project)
-	if err != nil {
-		t.Fatal(err)
+	if _, err := Open(ctx, project); err == nil {
+		t.Fatal("opened missing database")
 	}
-	defer service.Close(ctx)
-	if _, err := os.Stat(project.DatabasePath); err != nil {
-		t.Fatal(err)
+	if _, err := os.Stat(project.DataDir); !os.IsNotExist(err) {
+		t.Fatalf("open created data directory: %v", err)
 	}
+
 }
 
 // Two git worktrees of one repository share the identity in the Git common

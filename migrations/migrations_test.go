@@ -72,7 +72,7 @@ func TestFactMigrationsKeepLegacyFactsWithoutInference(t *testing.T) {
 		VALUES (?, ?, 'execution', 'worker/codex session=old', '{"session":"legacy-data"}', 'worker/codex', ?)`, "01234567890123456789012347", "01234567890123456789012346", created); err != nil {
 		t.Fatal(err)
 	}
-	if result, err := Migrate(context.Background(), db, clock.NewFakeClock(migrationTime)); err != nil || result.Version != 3 || result.Applied != 2 {
+	if result, err := Migrate(context.Background(), db, clock.NewFakeClock(migrationTime)); err != nil || result.Version != 4 || result.Applied != 3 {
 		t.Fatalf("fact migrations = %+v, %v", result, err)
 	}
 	var kind, body, actor string

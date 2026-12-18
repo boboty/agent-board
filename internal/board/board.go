@@ -29,7 +29,8 @@ type Config struct {
 	DatabasePath string
 	// ProjectID is the project identity (a ULID) this database belongs to.
 	// The first Open binds an empty database to it; later Opens must match.
-	ProjectID string
+	ProjectID   string
+	ProjectName string
 	// Clock and Entropy default to the system clock and crypto/rand.
 	Clock   clock.Clock
 	Entropy io.Reader
@@ -71,7 +72,7 @@ func Open(ctx context.Context, config Config) (*Service, error) {
 	if _, err := migrations.Migrate(ctx, db, clk); err != nil {
 		return nil, errors.Join(err, db.Close(ctx))
 	}
-	if err := service.bindProject(ctx, config.ProjectID); err != nil {
+	if err := service.bindProject(ctx, config.ProjectID, config.ProjectName); err != nil {
 		return nil, errors.Join(err, db.Close(ctx))
 	}
 	return service, nil
@@ -82,7 +83,7 @@ func (s *Service) Close(ctx context.Context) error {
 	return s.db.Close(ctx)
 }
 
-func (s *Service) bindProject(ctx context.Context, projectID string) error {
+func (s *Service) bindProject(ctx context.Context, projectID, name string) error {
 	return s.db.Write(ctx, func(ctx context.Context, tx sqlite.Executor) error {
 		var stored string
 		err := tx.QueryRowContext(ctx, "SELECT project_id FROM board WHERE singleton = 1").Scan(&stored)
@@ -93,8 +94,8 @@ func (s *Service) bindProject(ctx context.Context, projectID string) error {
 			}
 			return nil
 		case isNoRows(err):
-			_, err := tx.ExecContext(ctx, "INSERT INTO board(singleton, project_id, ready_version, created_at) VALUES (1, ?, 1, ?)",
-				projectID, sqlite.FormatTime(s.clock.Now()))
+			_, err := tx.ExecContext(ctx, "INSERT INTO board(singleton, project_id, ready_version, project_name, created_at) VALUES (1, ?, 1, ?, ?)",
+				projectID, name, sqlite.FormatTime(s.clock.Now()))
 			return err
 		default:
 			return err

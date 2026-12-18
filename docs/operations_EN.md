@@ -23,15 +23,32 @@ Regular `skill install` adds missing Skills and preserves installed content that
 
 The project identity is `agent-board.json` in this machine's Git common directory (`.git/agent-board.json` in a normal clone), outside the worktree and never committed; Board data lives in `~/.agent-board/<project_id>/board.db`. All worktrees of one local repository share the identity and Board; each independent clone runs its own `aboard init`.
 
-## Clean the current project
+## Inspect local ledgers
+
+Run from any directory. Replace `PROJECT_ID` with the full uppercase 26-character ID from the list.
 
 ```bash
-aboard clean
-# explicitly skip confirmation in automation
-aboard clean --yes
+aboard project list
+aboard project show PROJECT_ID
 ```
 
-`clean` removes only the current project's local identity (`.git/agent-board.json`) and matching `~/.agent-board/<project_id>/` data. It does not remove the binary, Skills, or any other project's data.
+Both commands read existing ledgers under `~/.agent-board` without creating or migrating databases. JSON includes `project_id`, `project_name` (null for an unknown legacy name), `database_path`, and `task_count`. Ignore the count for entries with an `error`.
+
+Only `init` creates a ledger. Ordinary access fails if a Git identity remains but its database is missing. Check the path and `database_exists` with `aboard check`. Stop old services and upgrade all clients together. Ordinary access and `check` may migrate existing databases beyond older clients’ supported schema.
+
+## Permanent removal
+
+Stop all CLI, MCP, Web and external database clients using the target. Choose one command.
+
+```bash
+# From anywhere, remove just the ledger and leave any Git identity in place
+aboard project delete PROJECT_ID
+
+# From Git, remove the ledger shared by all worktrees and the Git identity
+aboard clean
+```
+
+Both commands permanently remove all tasks, facts and events without backups or hidden copies. Append `--yes` for automation. This skips only the prompt. Identity, file and occupancy checks still run. Current clients hold shared locks. Older binaries and third-party programs do not participate in this locking protocol. Extra files, unsafe links or unrecognized SQLite sidecars stop removal. Removal is sequential. If a step fails, review the reported paths and what remains.
 
 ## Uninstall
 
