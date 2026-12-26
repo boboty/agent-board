@@ -46,17 +46,11 @@ The authority over product intent and the Board's agenda.
 
 ### Orchestrator
 
-Coordinates one or more Tasks within their current definition.
+If you load this Skill as Orchestrator, **you are the Orchestrator**. Own delivery through closure. Do not launch another Orchestrator or delegate overall responsibility for this work.
 
-- Selects the next Task, checks that it is ready, and starts it.
-- Launches the Worker, continues it, or replaces it.
-- Decides when a delivery is ready for verification and launches a **new** Independent Verifier each time.
-- After Verifier PASS, packages the verified workspace as the accepted commit and continues repository integration (see [Verifier PASS → DONE](#4-verifier-pass--done) and [Closure](#closure)). Commit packaging is a Git delivery operation; it does not write implementation or verify it.
-- Routes RC back to the Worker.
-- Records Task-level state: start, DONE, BLOCKED, resume.
-- Stops for a Human decision when needed.
-
-The Orchestrator does not write implementation, does not verify, and does not change a Task's goal, scope, dependencies, or acceptance criteria.
+- Before implementation, analyze the existing system and reusable capabilities in proportion to the Task's complexity. Set the technical direction, identify key business invariants and risks, and decide how to demonstrate correctness.
+- Decide routine engineering questions within the approved Task and your authority. Manage resource use, reassess fixes that fail to resolve the problem, and decide when to verify, escalate, block, resume or accept a verified delivery.
+- You may delegate operations, fact gathering, dispatch and recordkeeping to an Operator or other assistant. You decide the technical approach, whether the evidence is sufficient, how to correct defects and what to prioritize in re-verification. Assistants must follow your decisions, preserve the acceptance scope and give you access to original evidence.
 
 ### Worker
 
@@ -88,9 +82,9 @@ If the Verifier is interrupted, times out, or exits before cleanup, the Orchestr
 
 ### Role separation
 
-One session holds one role for a given Task. The Worker and the Verifier of a Task are never the same session, and neither is the Orchestrator. One harness may host several roles as separate sessions.
+Within the scope of existing implementation authority, the Orchestrator may act as the Worker, including for corrections, without separate approval. All Worker duties apply. The Orchestrator ensures each Task has **at most one current Worker**. Any change of writer follows [Interruption and takeover](#interruption-and-takeover), including when the Orchestrator takes over.
 
-At any moment a Task's workspace has **at most one current Worker**. The Orchestrator maintains this; the Board does not need to record it.
+When one agent holds both responsibilities, apply the [operation matrix](#role--operation-matrix) according to the duty being performed. Use a fresh independent session for verification, outside the implementing agent's subagent tree.
 
 ## Task definition and readiness
 
@@ -150,22 +144,22 @@ IN_PROGRESS ──Human acceptance (`decision` fact)──▶ DONE
 | `queue_task` | accept as ready | — | — | — |
 | `reorder_ready` | set priority | — | — | — |
 | `set_task_state` | any, as a decision | start, DONE, BLOCKED, resume | — | — |
-| `record_fact` `execution` | — | launches and replacements of roles | — | — |
+| `record_fact` `execution` | — | assignments and replacements | — | — |
 | `record_fact` `delivery` | — | accepted commit after PASS; on behalf of a Worker without Board access | each delivery | — |
 | `record_fact` `verification` | — | on behalf of a Verifier without Board access | — | each verdict |
 | `record_fact` `decision` | Human decisions, including acceptance | — | — | — |
 | `record_fact` `handoff` | — | when taking over or pausing | when stopping with work unfinished | — |
 | `record_fact` `note` | — | clarifications, reasons | as needed | as needed |
 
-A dash means the role does not use the operation in this workflow. The Board will not stop it; the role simply does not do it. Only an Independent Verifier records a `verification` verdict; a Human records acceptance as a `decision` fact. Neither fact changes Task state.
+A dash means the role does not perform that operation. A delegate must preserve attribution to the responsible role. Only the Independent Verifier issues a verdict. Human acceptance is a `decision` fact. Neither fact changes Task state.
 
 ### Facts
 
-Facts are append-only and never change state. Write the body for a reader who has nothing else, such as a replacement agent or the Human. Put a few machine-readable keys in `data` when they help. The Board stores `data` without interpreting it. `provenance` is a separate structured field, not part of `data`.
+Facts are append-only and never change state. Record enough context for a successor to understand each outcome. Link to durable original reports and evidence instead of repeating them in messages or extra facts. Keep required judgments, results and structured fields in the corresponding facts. Use `data` for useful machine-readable details and `provenance` for attribution.
 
 | Kind | Body should say | Structured fields and useful `data` |
 |---|---|---|
-| `execution` | which role was launched or replaced, and where | provenance: `role`, `session`, `harness`, `model`; `worktree`, `branch`, `baseline` in `data` |
+| `execution` | who took on which responsibility, and where | provenance: `role`, `session`, `harness`, `model`; `worktree`, `branch`, `baseline` in `data` |
 | `delivery` | what changed; checks run with raw results; what was not verified and why; limitations; known out-of-scope findings. After PASS, explain that the accepted commit holds exactly the verified content | structured fields: `baseline`, `fingerprint`, optional `accepted_commit`; useful `data`: `branch`, checks and other evidence; provenance: `role`, `session`, `harness`, `model` |
 | `verification` | judgment per acceptance criterion; distinguish checks run this round from reused evidence, with source references and applicability reasons; what was not verified and why; for RC each issue with evidence; for BLOCKED what stops verification | structured fields: current `verdict` (`PASS`/`RC`/`BLOCKED`), `baseline`, `fingerprint`; useful `data`: round, rerun checks, evidence references and reuse reasons; provenance: `role`, `session`, `harness`, `model` |
 | `decision` | a Human decision, including explicit acceptance when no Verifier PASS is recorded | `decision` (for example `accept`), `reason` |
@@ -201,13 +195,13 @@ For delivery and verification, the structured fields are the source of truth for
 The Orchestrator:
 
 1. Takes the first Task in `list_ready`, unless a dependency or explicit instruction says otherwise.
-2. Reads the Task with `get_task`, plus its facts, and checks [readiness](#task-definition-and-readiness). If it is not ready, it does not start it; it reports to the Human (see [Stop for decision](#stop-for-decision)).
+2. Reads the Task with `get_task` and checks its facts and [readiness](#task-definition-and-readiness). Resolves gaps within its authority or [seeks a decision](#stop-for-decision) as needed. Starts only when ready.
 3. Records `IN_PROGRESS` with `set_task_state`.
-4. Prepares a clean workspace (worktree/branch per project rules) and notes its baseline commit. It launches a Worker with the Task's full content, any prior facts, the workspace location, and the baseline. It records an `execution` fact, including the baseline.
+4. Prepares a clean workspace under project rules. Assigns a Worker or takes on that responsibility, records the assignment and baseline commit in an `execution` fact, and ensures the Worker has the full Task, prior facts, workspace and baseline.
 
 ### 2. Development and delivery
 
-The Worker works only within the Task definition and keeps its own plan internal. When done, it self-checks, leaves the workspace stable and uncommitted, and computes the delivery fingerprint. It then records a `delivery` fact and returns the same summary to the Orchestrator.
+The Worker works within the Task definition and keeps its plan internal. When done, it self-checks, leaves the workspace stable and uncommitted, and computes the delivery fingerprint. It records a `delivery` fact and, when working in a separate session, sends the Orchestrator the reference.
 
 If the Worker hits a question it cannot settle within the Task definition, or the Task looks wrong, it stops that part and reports. It does not widen the scope, rewrite acceptance criteria, or set state.
 
@@ -234,6 +228,8 @@ The Verifier:
 
 Passing tests do not by themselves mean PASS. Any relevant check that failed or was skipped is named, its impact assessed, and judged against the Task.
 
+Each round, the Orchestrator reads the Verifier's **complete original report** directly before acting on the verdict. It independently checks each finding against the Task, assesses actual impact and evidence sufficiency, and consults source code and raw evidence as needed. Summaries cannot replace the report. This review cannot substitute for independent verification or change the verdict.
+
 #### Evidence reuse after RC
 
 Reuse evidence, **not a prior verdict**. The current Verifier decides whether each source remains sufficient for the current delivery; it never inherits PASS or an earlier criterion judgment.
@@ -251,12 +247,10 @@ The current `verification` fact records the judgment for every criterion, separa
 
 When a Verifier returns PASS:
 
-1. The Orchestrator checks that the PASS names the fingerprint still in the workspace.
-2. Before packaging, the Orchestrator confirms the workspace still matches the PASS baseline and fingerprint. If it does not, the commit is not accepted and the Task does not become DONE.
-3. The Orchestrator packages that unchanged workspace as the Task's accepted implementation commit. It then confirms two things: the commit's diff from the baseline matches the PASS fingerprint, and the workspace is clean. If either check fails, the commit is not accepted and the Task does not become DONE. Any content change is a new delivery: the Worker makes it, then a new Independent Verifier verifies it before it can be accepted.
-4. The Orchestrator records a `delivery` fact naming the accepted commit, then records `DONE` with a short reason such as `Accepted <sha>`.
+1. The Orchestrator packages the verified workspace under [Git delivery boundary](#git-delivery-boundary), including the checks before and after packaging.
+2. Only after those checks pass, the Orchestrator records a `delivery` fact naming the accepted commit, then records `DONE` with a short reason such as `Accepted <sha>`.
 
-The `verification` fact is the completion evidence; the accepted commit ties it to Git. Packaging the commit does not give the Orchestrator implementation-writing or verification responsibility.
+The `verification` fact is the completion evidence. The accepted commit ties it to Git.
 
 `PASS` is exclusively an Independent Verifier verdict. A Human decision must never be recorded or described as `PASS`.
 
@@ -268,14 +262,11 @@ The Worker's word, a self-review, or the Orchestrator's own reading do not justi
 
 ### 6. RC
 
-An RC verdict means the delivery does not meet the Task, but it can be fixed within the current definition.
+RC means the delivery needs correction within the current Task definition. The Task stays `IN_PROGRESS`. The Orchestrator cannot override the verdict or mark the Task DONE over an open RC.
 
-1. The Task stays `IN_PROGRESS`. Nothing changes on the Board except the `verification` fact.
-2. The Orchestrator gives the RC issues and evidence to the current Worker, or to a replacement (see [Interruption and takeover](#interruption-and-takeover)).
-3. The Worker corrects in the same uncommitted workspace, self-checks, and records a new `delivery` fact with the new fingerprint.
-4. The Orchestrator launches a **new** Independent Verifier for the new delivery. No conclusion from before the correction carries over; evidence may be reused only after this Verifier independently checks its applicability, judges every criterion, and forms its own current verdict as in section 3.
-
-If the rounds stop converging, stop for decision. Signs of this: the same issue keeps returning, the Worker and Verifier disagree about what the criteria require, or a fix would need a definition change. The Orchestrator does not overrule a Verifier, and it does not record DONE over an open RC.
+1. The Orchestrator uses the findings and evidence to set the correction strategy, give the Worker specific repair goals and identify priorities for re-verification. If fixes stop converging, [reassess before continuing](#stop-for-decision).
+2. The Worker corrects in the same uncommitted workspace, self-checks, and records a new `delivery` fact with the new fingerprint.
+3. The Orchestrator launches a **new** Independent Verifier under [Independent verification](#3-independent-verification). The repair priorities do not limit independent judgment of all criteria.
 
 ### 7. BLOCKED and resume
 
@@ -291,17 +282,18 @@ To resume, once the blocker is resolved and any Human decision is recorded as a 
 
 ### Stop for decision
 
-Stop the affected work and ask the Human when:
+For difficult problems, recurring defects, regressions after correction or disagreements about the criteria, the Orchestrator pauses ineffective fixes and reassesses the technical approach against the Task and evidence. It adjusts resources or consults an Advisor as needed and decides how to proceed within its authority.
 
-- the Task's goal, scope, dependencies, or acceptance criteria would have to change, including splitting, merging, or re-cutting it;
-- the criteria are ambiguous, contradictory, or cannot be verified;
-- a product or architecture question arises, or existing code or docs conflict with `PRODUCT.md`, `ARCHITECTURE.md`, or this Skill;
-- an action is outward-facing or irreversible and not delegated: push, merge, release, deploy, external messages, deleting data or history;
-- RC rounds are not converging, or roles disagree about what the Task requires;
-- the execution backend for the run is unspecified;
-- secrets, security, or legal/licensing concerns appear.
+Pause the affected work and seek a Human decision only in these cases.
 
-If the Human answers within the run, record the decision as a `decision` fact; if the definition changed, the Human or Orchestrator records it with `update_task`. The Task stays `IN_PROGRESS` unless the decision explicitly accepts it. If the answer will not come within the run, record `BLOCKED` as in section 7. There is no separate decision state.
+- The Task's goal, scope, dependencies or acceptance criteria must change, including splitting or merging Tasks.
+- A required decision or action exceeds current authority. This includes choosing an unspecified execution backend or taking an external or irreversible action without authorization.
+- Essential external evidence or business guidance is missing and cannot be obtained within the run.
+- Work cannot proceed safely because of unresolved conflicts with governing requirements, unverifiable criteria or a material risk such as exposure of secrets or a licensing conflict.
+
+Continue other authorized, independent work where dependencies permit.
+
+The Human records the decision as a `decision` fact. If the definition changed, the Human or Orchestrator records it with `update_task`. For work already in progress, keep `IN_PROGRESS` while awaiting an answer within the run. If that work cannot continue until a later run, follow [BLOCKED and resume](#7-blocked-and-resume).
 
 ### Interruption and takeover
 
@@ -334,7 +326,7 @@ A Worker that must stop with work unfinished records a `handoff` fact, or report
 
 After DONE, the Orchestrator closes out the Task:
 
-- Stops or releases the Task's Worker and Verifier sessions so nothing keeps writing.
+- Confirms writing has stopped and releases any separate Worker and Verifier sessions.
 - Integrates the accepted commit according to the project's Git rules. Push and merge need Human authorization unless the project delegates them. If integrating would change content (a non-trivial conflict resolution, say), that is new delivery: the Worker makes the change and a new Independent Verifier checks it before integration.
 - Treat `DONE`, accepted-delivery integration, and cleanup of temporary Git resources as separate facts. Before removing this Task's Worker worktree, local task branch, or other temporary resource, confirm the accepted delivery is integrated or has a reliable persistent Git reference; the Worker and Verifier have stopped writing; the worktree has no uncommitted changes or important untracked files; no recovery checkpoint remains unsaved; the branch is not used by another worktree or Task; and removal will not harm the accepted commit, evidence, or recovery ability. If any check is uncertain or fails, retain the resource.
 - When safe, remove the worktree first with `git worktree remove`, then delete its local task branch with `git branch -d`. Do not delete a worktree directory directly or default to `--force`/`-D`. Retain unintegrated commits, recovery branches, resources referenced by another Task, and experimental branches a Human wants to keep. Long-lived branches such as `main` and `dev` are not Task temporary resources. Deleting a remote branch requires Human authorization.
