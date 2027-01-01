@@ -1,0 +1,30 @@
+{
+  "name": "dsh-aboard-test-support",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "main": "index.js",
+  "exports": {
+    ".": "./index.js",
+    "./package.json": "./package.json"
+  },
+  "files": [
+    "index.js",
+    "cordis.patch.yml"
+  ],
+  "dsh": {
+    "bundle": {
+      "patch": "./cordis.patch.yml"
+    }
+  },
+  "engines": {
+    "dsh": "^0.4.0-rc.1"
+  },
+  "peerDependencies": {
+    "@deepseek-ai/cordis": "~4.3.0",
+    "@deepseek-ai/dsh-llm": "^0.4.0-rc.1",
+    "@deepseek-ai/dsh-scope": "^0.4.0-rc.1",
+    "@deepseek-ai/dsh-tools": "^0.4.0-rc.1",
+    "@deepseek-ai/dsh-working-directory": "^0.4.0-rc.1"
+  }
+}

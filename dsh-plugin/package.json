@@ -1,0 +1,66 @@
+{
+  "name": "dsh-aboard",
+  "version": "0.1.0",
+  "description": "DeepSeek Harness adapter for Agent Board: a persistent work ledger for AI agents. Record tasks, deliveries, verification results, and decisions. Resume work across sessions with a durable, auditable record. Shares the same ledger with aboard CLI, MCP, and Web. No agent scheduling. No workflow orchestration.",
+  "license": "Apache-2.0",
+  "homepage": "https://github.com/boboty/agent-board/tree/main/dsh-plugin#readme",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/boboty/agent-board.git",
+    "directory": "dsh-plugin"
+  },
+  "bugs": {
+    "url": "https://github.com/boboty/agent-board/issues"
+  },
+  "type": "module",
+  "main": "./index.js",
+  "icon": "icon.svg",
+  "exports": {
+    ".": "./index.js",
+    "./package.json": "./package.json",
+    "./cordis.patch.yml": "./cordis.patch.yml",
+    "./locale/*.json": "./locale/*.json",
+    "./icon": "./icon.svg"
+  },
+  "files": [
+    "index.js",
+    "src",
+    "cordis.patch.yml",
+    "locale/*.json",
+    "docs",
+    "skills",
+    "icon.svg",
+    "README.md",
+    "README.zh-CN.md",
+    "CHANGELOG.md",
+    "LICENSE",
+    "NOTICE"
+  ],
+  "dsh": {
+    "bundle": {
+      "patch": "./cordis.patch.yml"
+    }
+  },
+  "engines": {
+    "node": ">=22",
+    "dsh": "^0.4.0-rc.1"
+  },
+  "peerDependencies": {
+    "@deepseek-ai/dsh-mcp-client": "^0.4.0-rc.1"
+  },
+  "keywords": [
+    "dsh-plugin",
+    "deepseek-harness",
+    "agent-board",
+    "aboard",
+    "mcp",
+    "task-ledger",
+    "git-worktree"
+  ],
+  "scripts": {
+    "sync:skills": "node scripts/sync-skills.mjs",
+    "check": "node scripts/check.mjs",
+    "test": "node --test --test-concurrency=1 test/*.test.mjs",
+    "test:integration": "node --test --test-concurrency=1 test/integration/*.test.mjs"
+  }
+}

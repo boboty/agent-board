@@ -1,0 +1,11 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="36" height="36" viewBox="0 0 36 36" role="img" aria-label="Agent Board task ledger">
+  <rect x="6.5" y="4.5" width="23" height="27" rx="4" fill="none" stroke="#3B617C" stroke-width="2.2"/>
+  <path d="M11.4 7.2V28.8" fill="none" stroke="#3B617C" stroke-width="1.6" stroke-linecap="round" opacity=".48"/>
+  <rect x="14.2" y="9.4" width="4.6" height="4.6" rx="1.2" fill="#1F9D8A"/>
+  <path d="M15.2 11.7l1 1 1.7-2" fill="none" stroke="#FFFFFF" stroke-width="1.2" stroke-linecap="round" stroke-linejoin="round"/>
+  <path d="M21.2 11.7h4.3" fill="none" stroke="#536C80" stroke-width="2" stroke-linecap="round"/>
+  <rect x="14.2" y="16.1" width="4.6" height="4.6" rx="1.2" fill="none" stroke="#D4872A" stroke-width="1.5"/>
+  <path d="M21.2 18.4h4.3" fill="none" stroke="#536C80" stroke-width="2" stroke-linecap="round"/>
+  <rect x="14.2" y="22.8" width="4.6" height="4.6" rx="1.2" fill="none" stroke="#536C80" stroke-width="1.5"/>
+  <path d="M21.2 25.1h4.3" fill="none" stroke="#536C80" stroke-width="2" stroke-linecap="round"/>
+</svg>

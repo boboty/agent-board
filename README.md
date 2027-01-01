@@ -99,6 +99,7 @@ The present product is a practical system for AI-assisted software delivery. A b
 - [Installation with an agent](docs/install-with-agent_EN.md) · [First Task](docs/first-task_EN.md) · [Daily usage](docs/usage_EN.md)
 - [Workflow Skill](workflow/SKILL.md) · [Best practices](docs/best-practices.md) · [Operations](docs/operations_EN.md)
 - [Product definition](PRODUCT.md) · [Architecture](ARCHITECTURE.md) · [Development](docs/development.md)
+- [DSH native plugin](dsh-plugin/README.md) · [DSH 原生插件](dsh-plugin/README.zh-CN.md)
 - [Changelog](CHANGELOG.md) · [Whitepaper](docs/WHITEPAPER.md) · [白皮书（中文）](docs/WHITEPAPER.zh-CN.md)
 
 **License:** Apache-2.0. See [LICENSE](LICENSE) and [NOTICE](NOTICE) for third-party attributions.

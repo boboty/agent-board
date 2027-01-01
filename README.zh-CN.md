@@ -99,6 +99,7 @@ Agent 可以自己管理执行步骤，但跨 Agent、跨会话、跨 Harness �
 - [让 Agent 安装](docs/install-with-agent.md) · [第一个 Task](docs/first-task.md) · [日常使用](docs/usage.md)
 - [工作流规范](workflow/SKILL.md) · [最佳实践](docs/best-practices.md) · [升级与运维](docs/operations.md)
 - [产品定义](PRODUCT.md) · [技术架构](ARCHITECTURE.md) · [从源码开发](docs/development.md)
+- [DSH 原生插件](dsh-plugin/README.zh-CN.md) · [DSH native plugin](dsh-plugin/README.md)
 - [版本变更](CHANGELOG.md) · [白皮书](docs/WHITEPAPER.zh-CN.md) · [Whitepaper (English)](docs/WHITEPAPER.md)
 
 **许可证：** Apache-2.0。第三方代码归属详见 [LICENSE](LICENSE) 与 [NOTICE](NOTICE)。

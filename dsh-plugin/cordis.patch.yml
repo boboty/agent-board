@@ -1,0 +1,6 @@
+# Mounts the Agent Board adapter. The plugin exposes aboard's MCP tools to each
+# Agent in that Agent's scope and passes the Session's working directory to a
+# dedicated `aboard mcp` process. It does not store or interpret ledger data.
+- insert:
+    - id: aboard
+      name: dsh-aboard

@@ -1,0 +1,19 @@
+{
+  "version": 1,
+  "skills": [
+    {
+      "name": "agent-board-workflow",
+      "description": "Harness-independent AI engineering workflow for Orchestrator, Worker, and Independent Verifier roles using Agent Board as the shared task ledger. Load it whenever you define, start, implement, verify, hand off, block, or close an Agent Board Task.",
+      "source": "workflow/SKILL.md",
+      "sourceSha256": "a24a515bb36256bdc0196170ae07a66b25fa8bd458e4d28d64f051f709b271ed",
+      "contentSha256": "3e545acadcc0debc1ce06bb298b0477ae074d326df41d1a3351b5d9a39aada16"
+    },
+    {
+      "name": "agent-board-management",
+      "description": "管理 Agent Board 议程与 Task 定义。用户要求录入工作、完善 Task、接受入队为 READY 或调整 READY 优先级时使用。若用户要求实现、验证、交接或完成 Task，使用现有 Agent Board Workflow Skill。",
+      "source": "management/SKILL.md",
+      "sourceSha256": "0cc5d898c9ca0eb52e208056ef6b0a62d6eb57be1a283d81d4ff7c52b535a1d8",
+      "contentSha256": "effdd01906fa62f9493d69d5be6d4bb2f7351e1cdc744f2d65bdae8dd6606a62"
+    }
+  ]
+}

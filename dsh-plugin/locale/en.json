@@ -1,0 +1,7 @@
+{
+  "meta": {
+    "title": "Agent Board",
+    "description": "A persistent work ledger for AI agents. Record tasks, deliveries, verification results, and decisions. Resume work across sessions with a durable, auditable record. Shares the same ledger with aboard CLI, MCP, and Web. No agent scheduling. No workflow orchestration. Connects DSH sessions to the existing aboard MCP server and bundled Agent Board Skills using each session's committed working directory. Requires aboard 0.2.5 or newer on PATH or in config.command, and a repository initialized with aboard init.",
+    "detail": "docs/DETAIL.md"
+  }
+}

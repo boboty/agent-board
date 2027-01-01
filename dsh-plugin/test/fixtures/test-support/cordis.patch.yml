@@ -1,0 +1,8 @@
+- insert:
+    - id: aboard-test-support
+      name: dsh-aboard-test-support
+
+- id: agent-default-model
+  config:
+    provider: scripted
+    model: scripted

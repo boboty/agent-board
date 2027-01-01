@@ -1,0 +1,18 @@
+dsh-aboard
+Copyright 2026-2027 Agent Board contributors
+
+dsh-aboard is the DeepSeek Harness adapter for Agent Board. It is licensed
+under the Apache License, Version 2.0. See LICENSE.
+
+The adapter reuses Agent Board's existing `aboard mcp` server and
+DeepSeek Harness's `@deepseek-ai/dsh-mcp-client` bridge. It does not implement
+task storage, workflow states, scheduling, or model selection.
+
+skills/agent-board-workflow.md and skills/agent-board-management.md are
+verbatim copies of the canonical Agent Board Skill files in this repository
+(workflow/SKILL.md and management/SKILL.md). Their content and attribution are
+owned by the Agent Board project.
+
+The `bundle` package schema and DSH loader conventions referenced by this
+package belong to the DeepSeek Harness project. DeepSeek Harness packages are
+MCP-host-provided peer dependencies and are not bundled here.

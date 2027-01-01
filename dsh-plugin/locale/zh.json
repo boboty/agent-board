@@ -1,0 +1,7 @@
+{
+  "meta": {
+    "title": "Agent Board",
+    "description": "为 AI 智能体提供持久化工作账本，记录任务、交付、验收与决策事实，支持跨会话工作恢复和历史追溯。与 aboard CLI、MCP、Web 共享同一份账本。不调度智能体，不编排工作流。通过现有 aboard MCP 服务器与内置 Agent Board Skills 接入 DSH 会话，并使用各会话已提交的工作目录。需要 aboard 0.2.5 或更高版本位于 PATH 或 config.command 中，以及已用 aboard init 初始化的仓库。",
+    "detail": "docs/DETAIL.zh.md"
+  }
+}

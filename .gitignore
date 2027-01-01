@@ -2,6 +2,9 @@
 /bin/
 /aboard
 
+# Build artifacts
+dsh-plugin/*.tgz
+
 # Go
 *.test
 *.out
@@ -12,6 +15,7 @@ coverage.*
 *.db-shm
 *.db-wal
 .agent-board/
+.pnpm-store/
 
 # Editors / OS
 .DS_Store
